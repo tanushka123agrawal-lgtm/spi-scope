@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPI Scope | Real-time bus analyzer</title>
+<style>
+:root{color-scheme:dark;--bg:#0a101b;--panel:#101b2b;--line:#2b3d54;--fg:#eff5ff;--muted:#a6b9d0;--aqua:#66e7c4;--amber:#ffca83;--mono:Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 90% 0,#142c3d 0%,var(--bg) 52%);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1250px;margin:auto;padding:30px 24px 56px}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:23px}
+.eyebrow,.caption{font:700 11px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--aqua)}
+h1{margin:4px 0 0;font-size:clamp(30px,6vw,53px);letter-spacing:-.065em;line-height:1.08}
+h2{margin:0;font-size:18px;letter-spacing:-.02em}
+p{margin:4px 0 0}.muted{color:var(--muted)}
+.badge{border:1px solid var(--line);border-radius:100px;padding:6px 13px;font:700 12px var(--mono);color:var(--aqua);white-space:nowrap}
+.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.panel{padding:15px 17px;margin-top:12px}
+.controls,.config,.section-head{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.section-head{justify-content:space-between}
+.config{margin-top:13px;gap:10px 17px}
+.config label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+button,.button,select,input{font:inherit;color:inherit;background:#172538;border:1px solid #395270;border-radius:8px;padding:7px 10px}
+button,.button{cursor:pointer;font-weight:650}
+button:hover:not(:disabled),.button:hover{border-color:var(--aqua)}
+button:disabled,select:disabled,input:disabled{opacity:.48;cursor:not-allowed}
+strong{font-weight:700}
+.primary{background:var(--aqua);border-color:var(--aqua);color:#09241e}
+:focus-visible{outline:2px solid #a4ffdf;outline-offset:2px}
+input[type=number]{width:94px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.stat{padding:12px 15px}.stat b{font:700 clamp(16px,4vw,25px) var(--mono);display:block;margin-top:6px}
+.plot-box{margin-top:10px;overflow:hidden;background:#0b1421;border:1px solid #243751;border-radius:8px}
+canvas{display:block;width:100%;height:218px}
+.legend{font:12px var(--mono);margin-top:8px;display:flex;gap:12px;flex-wrap:wrap}
+.legend span{white-space:nowrap}
+.scroll{overflow:auto;max-height:360px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+th,td{padding:7px 8px;border-bottom:1px solid #26384c}
+td:nth-child(-n+5){font-family:var(--mono)}
+td:nth-child(4),td:nth-child(5){min-width:110px;overflow-wrap:anywhere}
+tr[aria-selected=true] td{background:#173445}
+tr:hover td{background:#142a3e}td button{padding:3px 7px}
+.warning{color:var(--amber)}.good{color:var(--aqua)}
+.notes{font-size:13px}
+.summary{margin-top:9px}
+@media(max-width:640px){main{padding:18px 11px 40px}header{align-items:flex-start}.stats{grid-template-columns:repeat(2,1fr)}.panel{padding:12px}.badge{font-size:10px}input[type=search]{width:120px}}
+</style>
+<script src="engine.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">Embedded systems / Digital instrumentation</div><h1>SPI Scope</h1><p class="muted">Real-time SPI debugging &amp; traffic analysis</p></div><span id="badge" class="badge">IDLE</span></header>
+<section class="panel" aria-label="Capture controls">
+  <div class="controls">
+    <button id="demo" class="primary">Run demo</button>
+    <button id="serial">Connect Arduino</button>
+    <input class="visually-hidden" id="file" type="file" accept=".csv,text/csv" aria-label="Import capture CSV">
+    <button id="import">Import CSV</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="clear">Clear</button>
+  </div>
+  <div class="config">
+    <label>SPI Mode <select id="mode"><option value="0">0 · rising</option><option value="1">1 · falling</option><option value="2">2 · falling</option><option value="3">3 · rising</option></select></label>
+    <label>Bit order <select id="order"><option value="msb">MSB first</option><option value="lsb">LSB first</option></select></label>
+    <label>Chip select <select id="cs"><option value="0">Active low</option><option value="1">Active high</option></select></label>
+    <label>Min. pulse (ns) <input id="pulse" type="number" value="0" min="0" step="any"></label>
+  </div>
+  <p id="status" class="muted summary" role="status">Run the simulated demo or load a signal capture. Each new capture replaces the displayed session.</p>
+</section>
+<section class="stats" aria-label="Session statistics">
+  <div class="stat"><div class="caption">Frames</div><b id="frameCount">0</b></div>
+  <div class="stat"><div class="caption">Flagged frames</div><b id="flagCount">0</b></div>
+  <div class="stat"><div class="caption">Latest clock</div><b id="clock">—</b></div>
+  <div class="stat"><div class="caption">Reported losses</div><b id="loss">0</b></div>
+</section>
+<section class="panel" aria-label="SPI waveform">
+  <div class="section-head"><h2>Waveform</h2><button id="follow" type="button" aria-pressed="true">Following latest</button></div>
+  <div class="plot-box"><canvas id="plot" aria-label="Digital timing plot for the selected SPI frame"></canvas></div>
+  <div id="waveDetail" class="muted legend">No frame selected.</div>
+</section>
+<section class="panel" aria-label="Decoded transactions">
+  <div class="section-head"><h2>Transactions</h2><div class="controls"><input type="search" id="search" placeholder="Search bytes or flags" aria-label="Search bytes or flags"><label><input id="flagsOnly" type="checkbox"> Flagged only</label><button id="export" disabled>Export report CSV</button></div></div>
+  <div class="scroll"><table><thead><tr><th scope="col">Frame</th><th scope="col">Start</th><th scope="col">Bits</th><th scope="col">MOSI</th><th scope="col">MISO</th><th scope="col">Diagnostics</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <p id="retention" class="muted notes"></p>
+</section>
+<p class="muted summary notes">Passive capture · 8-bit words · Rule-based diagnostics, not a guess at the device’s protocol. A clean frame does not prove the selected SPI mode or signal integrity.</p>
+</main>
+</body>
+</html>
